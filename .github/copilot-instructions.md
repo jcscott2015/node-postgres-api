@@ -55,21 +55,14 @@ If the request is ambiguous, ask **one** focused clarifying question before edit
 
 Auto-loaded when matching files are edited (see `.github/instructions/`):
 
-- [components.instructions.md](instructions/components.instructions.md) — `**/*.tsx` (component structure, MUI styling, performance, error handling)
-- [rtk-query.instructions.md](instructions/rtk-query.instructions.md) — `**/apis/**`, `**/slices/**`, `store.ts`
-- [routing.instructions.md](instructions/routing.instructions.md) — `routes.tsx`, `**/containers/**`
 - [testing.instructions.md](instructions/testing.instructions.md) — test files, `setupTests.ts`, `test-utils/**`
-- [aem-injection.instructions.md](instructions/aem-injection.instructions.md) — `injection-component/**`, `containers/landing-page/**`, `utils/article-injection/**`, `utils/article-html-parser/**`, `apis/aemContentApi.ts`, `apis/contentFragmentApi.ts`
 
 ## Skills (invoke explicitly)
 
 Repo-scoped skills under `.github/skills/`:
 
 - **`code-cleanup`** — run after completing any code change
-- **`pr-quality-gate`** — run before opening a PR (SonarQube, coverage, security, workflow)
-- **`add-rtk-query-endpoint`** — recipe for adding a new API slice or endpoint
-- **`add-route`** — recipe for adding a new route + container
-- **`docker-local-build`** — build, run, and verify the Docker image locally with required env vars and health checks
+- **`karpathy-rules`** — run after completing any code change
 
 ## Resources
 
