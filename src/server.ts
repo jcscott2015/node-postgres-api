@@ -5,7 +5,7 @@ import dotenv from "dotenv";
 import { logger } from "./middleware/logger.js";
 
 dotenv.config();
-const PORT: number = parseInt(process.env.PORT || "3000", 10);
+const PORT: number = parseInt(process.env.PORT || "5000", 10);
 
 const httpServer = createServer(app);
 

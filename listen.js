@@ -8,7 +8,7 @@ if (!AUTH_TOKEN) {
 }
 
 const subprotocols = ["access_token", AUTH_TOKEN];
-const ws = new WebSocket("ws://localhost:3000/ws", subprotocols);
+const ws = new WebSocket("ws://localhost:5000/ws", subprotocols);
 
 ws.on("open", () => {
   console.log("✅ Connected to WebSocket Server! Watching for database updates...");

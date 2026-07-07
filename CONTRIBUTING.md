@@ -26,7 +26,7 @@ Start the API server alongside the isolated PostgreSQL container using Docker Co
 
 docker compose up --build
 
-## The API will now be listening on http://localhost:3000.
+## The API will now be listening on http://localhost:5000.
 
 ## 🏗️ Architecture & Strict Coding Standards
 
@@ -81,7 +81,7 @@ Because our entire application layout is protected by a stateless Authorization 
 Run the following command to authenticate as a machine client and print your token:
 
 ```bash
-curl -X POST http://localhost:3000/oauth/token \
+curl -X POST http://localhost:5000/oauth/token \
  -H "Content-Type: application/x-www-form-urlencoded" \
  -d "grant_type=client_credentials" \
  -d "client_id=demo-client-id" \
@@ -108,13 +108,13 @@ If testing interactively from the command line using wscat or websocat, append t
 Using wscat:
 
 ```bash
-wscat -c ws://localhost:3000/ws -s "access_token, YOUR_COPIED_JWT_ACCESS_TOKEN_HERE"
+wscat -c ws://localhost:5000/ws -s "access_token, YOUR_COPIED_JWT_ACCESS_TOKEN_HERE"
 ```
 
 Using websocat:
 
 ```bash
-websocat ws://localhost:3000/ws --header "Sec-WebSocket-Protocol: access_token, YOUR_COPIED_JWT_ACCESS_TOKEN_HERE"
+websocat ws://localhost:5000/ws --header "Sec-WebSocket-Protocol: access_token, YOUR_COPIED_JWT_ACCESS_TOKEN_HERE"
 ```
 
 Testing the WebSocket Stream Message Routing:
@@ -135,7 +135,7 @@ Open a separate terminal pane to trigger your database changes using curl. Becau
 Verify your token is active, mathematically sound, and inspecting credentials correctly:
 
 ```bash
-curl -X GET http://localhost:3000/secure-rest \
+curl -X GET http://localhost:5000/secure-rest \
  -H "Authorization: Bearer YOUR_COPIED_JWT_ACCESS_TOKEN_HERE" \
  -w "\n"
 ```
@@ -147,7 +147,7 @@ Expected Response: 200 OK returning your decoded token metadata, user identifica
 Test Case (Fail - Missing Header / Unauthenticated):
 
 ```bash
-curl -X POST http://localhost:3000/api/users \
+curl -X POST http://localhost:5000/api/users \
  -H "Content-Type: application/json" \
  -d '{"name": "Realtime Dev", "email": "stream@example.com"}' \
  -w "\n"
@@ -157,7 +157,7 @@ Expected Response: 401 Unauthorized with a structured authentication missing JSO
 Test Case (Pass):
 
 ```bash
-curl -X POST http://localhost:3000/api/users \
+curl -X POST http://localhost:5000/api/users \
  -H "Content-Type: application/json" \
  -H "Authorization: Bearer YOUR_COPIED_JWT_ACCESS_TOKEN_HERE" \
  -d '{"name": "Alice Developer", "email": "alice.dev@example.com"}' \
@@ -169,7 +169,7 @@ Expected Response: 201 Created returning the database entry array. Your active W
 ### 3. Get User By ID (Route Parameter Validation)
 
 ```bash
-curl -X GET http://localhost:3000/api/users/1 \
+curl -X GET http://localhost:5000/api/users/1 \
  -H "Authorization: Bearer YOUR_COPIED_JWT_ACCESS_TOKEN_HERE" \
  -w "\n"
 ```
@@ -179,7 +179,7 @@ Expected Response: 200 OK with the matching user row array details.
 ### 4. Update a User (PUT Data Lifecycle check)
 
 ```bash
-curl -X PUT http://localhost:3000/api/users/1 \
+curl -X PUT http://localhost:5000/api/users/1 \
  -H "Content-Type: application/json" \
  -H "Authorization: Bearer YOUR_COPIED_JWT_ACCESS_TOKEN_HERE" \
  -d '{"name": "Alice Smith", "email": "alice.smith@example.com"}' \
@@ -191,7 +191,7 @@ Expected Response: 200 OK showing updated information. Your active WebSocket ter
 ### 5. Delete a User (DELETE Constraint verification)
 
 ```bash
-curl -X DELETE http://localhost:3000/api/users/1 \
+curl -X DELETE http://localhost:5000/api/users/1 \
  -H "Authorization: Bearer YOUR_COPIED_JWT_ACCESS_TOKEN_HERE" \
  -w "\n"
 ```
@@ -221,7 +221,7 @@ Verify the Logout Blocked Traffic:
 Attempt to run a subsequent database check query using your cleared variable reference:
 
 ```bash
-curl -X GET http://localhost:3000/api/users -H "Authorization: Bearer $TOKEN"
+curl -X GET http://localhost:5000/api/users -H "Authorization: Bearer $TOKEN"
 ```
 
 Expected Response: The request will immediately fail with a 401 Unauthorized JSON block, proving that your client session has been completely terminated.
