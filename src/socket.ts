@@ -13,6 +13,10 @@ import {
   deleteUser,
 } from "./controllers/userController.js";
 
+export interface HeartbeatWebSocket extends WebSocket {
+  isAlive: boolean;
+}
+
 // Enforce structured message contracts instead of 'any'
 export interface SocketEvent {
   event:
@@ -37,15 +41,15 @@ export type SocketHandler<
   next: NextFunction,
 ) => void | Promise<void>;
 
-// Keep track of active connected client connections
-const clients = new Set<WebSocket>();
+// Keep track of active connected client connections using our extended type
+const clients = new Set<HeartbeatWebSocket>();
 
 export const initWebSocketServer = (server: Server): WebSocketServer => {
   const wss = new WebSocketServer({ noServer: true, path: "/ws" });
+
   server.on("upgrade", (request, socket, head) => {
     const url = new URL(request.url || "", `http://${request.headers.host}`);
 
-    // Verify the client is targeting your specific WebSocket path
     if (url.pathname !== "/ws") {
       socket.write("HTTP/1.1 404 Not Found\r\n\r\n");
       socket.destroy();
@@ -53,34 +57,27 @@ export const initWebSocketServer = (server: Server): WebSocketServer => {
     }
 
     const subprotocols = request.headers["sec-websocket-protocol"];
-
     if (!subprotocols || typeof subprotocols !== "string") {
       socket.write("HTTP/1.1 401 Unauthorized\r\n\r\n");
       socket.destroy();
       return;
     }
 
-    // Use a secure regex pattern to capture everything immediately following 'access_token'
     const match = subprotocols.match(/access_token\s*,\s*([a-zA-Z0-9._-]+)/);
     const token = match ? match[1] : null;
 
     if (!token) {
-      // If parsing failed to extract the token layout cleanly
       socket.write("HTTP/1.1 401 Unauthorized\r\n\r\n");
       socket.destroy();
       return;
     }
 
     try {
-      // Decode and cryptographically verify the JWT using your OAuth secret key
       const decodedUserContext = jwt.verify(token, JWT_SECRET);
-
-      // Successfully authenticated! Force the protocol switch and hand over the user context
       wss.handleUpgrade(request, socket, head, (ws) => {
         wss.emit("connection", ws, request, decodedUserContext, subprotocols);
       });
     } catch (error) {
-      // Reject connection if the token is expired, altered, or invalid
       socket.write("HTTP/1.1 403 Forbidden\r\n\r\n");
       socket.destroy();
     }
@@ -97,8 +94,6 @@ export const initWebSocketServer = (server: Server): WebSocketServer => {
       if (clientProtocols) {
         ws.send(JSON.stringify({ event: "authenticated" }));
       }
-
-      // Completely type-safe context logging. TypeScript knows .sub is a strict string parameter!
       console.log(
         `Secure Subprotocol channel active for user: ${userContext.sub}`,
       );
@@ -106,9 +101,17 @@ export const initWebSocketServer = (server: Server): WebSocketServer => {
     },
   );
 
-  wss.on("connection", (ws: WebSocket) => {
+  // Cast the ws parameter to our new explicit heartbeat type block
+  wss.on("connection", (rawWs: WebSocket) => {
+    const ws = rawWs as HeartbeatWebSocket;
+
+    ws.isAlive = true;
     clients.add(ws);
     logger.info("New WebSocket connection established.");
+
+    ws.on("pong", () => {
+      ws.isAlive = true;
+    });
 
     ws.on("message", async (rawData: string) => {
       try {
@@ -123,7 +126,11 @@ export const initWebSocketServer = (server: Server): WebSocketServer => {
         const message = parsed as SocketEvent;
         logger.info(`Received socket event: ${message.event}`);
 
-        // Adapter to call Express-style controller functions
+        if (message.event === "ping") {
+          ws.send(JSON.stringify({ event: "pong" }));
+          return;
+        }
+
         const callController = <
           B,
           D = unknown,
@@ -164,7 +171,6 @@ export const initWebSocketServer = (server: Server): WebSocketServer => {
             handler(req, res, next);
           });
 
-        // Handle user CRUD via controller methods
         if (message.event === "create_user") {
           const payload = message.payload as { name?: string; email?: string };
           const { name, email } = payload ?? {};
@@ -177,12 +183,7 @@ export const initWebSocketServer = (server: Server): WebSocketServer => {
             );
             return;
           }
-
-          await callController(createUser, {
-            name,
-            email,
-          });
-
+          await callController(createUser, { name, email });
           return;
         }
 
@@ -194,12 +195,9 @@ export const initWebSocketServer = (server: Server): WebSocketServer => {
         if (message.event === "get_user") {
           const payload = message.payload as { id?: string } | undefined;
           if (payload && payload.id !== undefined) {
-            await callController(getUserById, undefined, {
-              id: payload.id,
-            });
+            await callController(getUserById, undefined, { id: payload.id });
             return;
           }
-
           await callController(getUsers);
           return;
         }
@@ -218,9 +216,7 @@ export const initWebSocketServer = (server: Server): WebSocketServer => {
             );
             return;
           }
-
           await callController(updateUser, { name, email }, { id });
-
           return;
         }
 
@@ -237,11 +233,7 @@ export const initWebSocketServer = (server: Server): WebSocketServer => {
           }
           const body = { ...(payload ?? {}) };
           delete (body as any).id;
-
-          await callController(patchUser, body, {
-            id,
-          });
-
+          await callController(patchUser, body, { id });
           return;
         }
 
@@ -254,15 +246,10 @@ export const initWebSocketServer = (server: Server): WebSocketServer => {
             );
             return;
           }
-
-          await callController(deleteUser, undefined, {
-            id,
-          });
-
+          await callController(deleteUser, undefined, { id });
           return;
         }
 
-        // Fallback: echo acknowledgement for other events
         ws.send(
           JSON.stringify({ status: "acknowledged", event: message.event }),
         );
@@ -282,10 +269,30 @@ export const initWebSocketServer = (server: Server): WebSocketServer => {
     });
   });
 
+  const interval = setInterval(() => {
+    clients.forEach((ws) => {
+      if (ws.isAlive === false) {
+        logger.warn(
+          "Client missed heartbeat threshold check. Force terminating link.",
+        );
+        clients.delete(ws);
+        return ws.terminate(); // Closes the dead pipeline instantly
+      }
+
+      // Flag as unverified, then send low-level protocol ping opcode
+      ws.isAlive = false;
+      ws.ping();
+    });
+  }, 30000); // Executed every 30 seconds
+
+  // Clean up the running timer interval when the main HTTP server closes down
+  wss.on("close", () => {
+    clearInterval(interval);
+  });
+
   return wss;
 };
 
-// Reusable utility to broadcast database updates globally
 export const broadcast = (event: string, data: unknown): void => {
   const payload = JSON.stringify({ event, data });
   clients.forEach((client) => {

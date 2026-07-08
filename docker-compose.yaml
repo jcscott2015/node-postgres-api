@@ -15,6 +15,8 @@ services:
     depends_on:
       db:
         condition: service_healthy
+    networks:
+      - shared_network
 
   db:
     image: postgres:16-alpine
@@ -33,6 +35,12 @@ services:
       interval: 5s
       timeout: 5s
       retries: 5
+    networks:
+      - shared_network
+
+networks:
+  shared_network:
+    name: oauth_shared_bridge
 
 volumes:
   pgdata:

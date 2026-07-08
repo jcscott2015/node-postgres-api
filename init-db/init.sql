@@ -14,5 +14,5 @@ CREATE TABLE IF NOT EXISTS oauth_clients (
 
 -- Insert your local test client directly into the table
 INSERT INTO oauth_clients (id, client_secret, grants, redirect_uris)
-VALUES ('demo-client-id', 'demo-client-secret', '{client_credentials,authorization_code}', '{http://localhost:8080/callback}')
+VALUES ('demo-client-id', 'demo-client-secret', '{client_credentials,authorization_code}', '{http://localhost:3000/callback, http://localhost:5173/callback}')
 ON CONFLICT (id) DO NOTHING;

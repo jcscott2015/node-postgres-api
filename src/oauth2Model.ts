@@ -27,7 +27,7 @@ export const oauthModel: AuthorizationCodeModel & ClientCredentialsModel = {
   // Fetch Client Profile
   getClient: async (
     clientId: string,
-    clientSecret?: string,
+    _clientSecret?: string,
   ): Promise<Client | null> => {
     const queryText =
       "SELECT id, client_secret, grants, redirect_uris FROM oauth_clients WHERE id = $1";
