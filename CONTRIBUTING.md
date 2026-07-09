@@ -8,31 +8,35 @@ Thank you for taking the time to contribute! This guide will help you set up the
 
 We use pnpm for package management and Docker to manage infrastructure seamlessly. You do not need to install PostgreSQL locally on your machine.
 
-## Prerequisites
+### Prerequisites
 
 - Node.js (v20 or higher)
 - pnpm
 - Docker & Docker Compose
 
-## Step 1: Clone and Install Dependencies
+### Step 1: Clone and Install Dependencies
 
+```bash
 git clone https://github.com
 cd node-postgres-api
 pnpm install
+```
 
-## Step 2: Spin Up the Environment
+### Step 2: Spin Up the Environment
 
 Start the API server alongside the isolated PostgreSQL container using Docker Compose. The orchestration configuration uses strict health checks to ensure the database engine is ready before launching the server:
 
+```bash
 docker compose up --build
+```
 
-## The API will now be listening on http://localhost:5000.
+### The API will now be listening on http://localhost:5000.
 
 ## 🏗️ Architecture & Strict Coding Standards
 
 To maintain code health and reliability, all contributions must strictly adhere to the following architecture rules:
 
-## 1. Zero Usage of the any Type
+### 1. Zero Usage of the any Type
 
 We enforce type safety across the entire codebase. Using the any keyword is strictly prohibited.
 
@@ -40,17 +44,17 @@ We enforce type safety across the entire codebase. Using the any keyword is stri
 - For incoming token context structures, cast to the explicit OAuthUserContext interface.
 - To access user parameters inside Express routes, leverage our TypeScript Module Augmentation layer (req.user.sub).
 
-## 2. Modern ES6 Modules
+### 2. Modern ES6 Modules
 
 Always use native ES6 module imports/exports (import / export) instead of CommonJS (require).
 
 - Crucial Rule: Because Node.js requires explicit file extensions for ES modules, you must append .js to your relative file path imports (e.g., import \* as db from './db.js';).
 
-## 3. Request Validation with Zod
+### 3. Request Validation with Zod
 
 Never perform manual payload type checks inside your controllers. All endpoints must route data through our centralized validateRequest middleware using Zod schemas located in src/schemas/.
 
-## 4. Controller & Middleware Layer Layout
+### 4. Controller & Middleware Layer Layout
 
 - Standard Data Routes: Must be wrapped with the catchAsync utility and shielded by the requireAuthentication guard middleware.
 - Dedicated OAuth Server Endpoints: (e.g., /oauth/token) must be wrapped using the custom catchOAuthAsync wrapper helper to cleanly map the custom library class models into Express response streams.
@@ -61,13 +65,17 @@ Never perform manual payload type checks inside your controllers. All endpoints 
 
 We use Vitest for our unit and integration tests. Make sure all existing test files pass cleanly, and write new tests for any added features.
 
-# Run the test suite once
+### Run the test suite once
 
+```bash
 pnpm test
+```
 
-# Run tests in continuous watch mode during development
+### Run tests in continuous watch mode during development
 
+```bash
 pnpm exec vitest
+```
 
 ---
 
@@ -75,20 +83,26 @@ pnpm exec vitest
 
 Our server automatically pretty-prints JSON responses with a 2-space indentation layout. Before submitting a Pull Request, verify your changes manually by executing these standard local API smoke tests using side-by-side terminal windows.
 
-### 🔑 Generate Your OAuth2 Access Token
+### 🔑 Start an Authenticated Session
 
-Because our entire application layout is protected by a stateless Authorization Server, you must fetch a valid JSON Web Token (JWT) before hitting any data routes or socket pipes.
-Run the following command to authenticate as a machine client and print your token:
+Because protected routes now use an HttpOnly cookie session, first request `/oauth/token` and save cookies to a jar file:
 
 ```bash
 curl -X POST http://localhost:5000/oauth/token \
  -H "Content-Type: application/x-www-form-urlencoded" \
  -d "grant_type=client_credentials" \
  -d "client_id=demo-client-id" \
- -d "client_secret=demo-client-secret"
+ -d "client_secret=demo-client-secret" \
+ -c cookies.txt
 ```
 
-### Copy the long "accessToken" string string returned in the JSON payload.
+You can verify the cookie-backed session with:
+
+```bash
+curl -X GET http://localhost:5000/oauth/session \
+ -b cookies.txt \
+ -w "\n"
+```
 
 ## 📡 Smoke Testing WebSockets Real-Time Stream
 
@@ -96,10 +110,10 @@ To prevent sensitive token credentials from leaking into plaintext server tracki
 
 ### Option A: Using the Automated Client Script
 
-To see real-time database broadcast updates, open a dedicated terminal window and run our built-in client tool, passing your copied token as an inline shell environment variable:
+For script-based socket testing, provide a valid JWT through subprotocols (for example, from a dedicated machine-client flow):
 
 ```bash
-AUTH_TOKEN=YOUR_COPIED_JWT_ACCESS_TOKEN_HERE pnpm listen
+AUTH_TOKEN=YOUR_JWT_ACCESS_TOKEN_HERE pnpm listen
 ```
 
 ### Option B: Using Global Terminal Testing Tools
@@ -108,13 +122,13 @@ If testing interactively from the command line using wscat or websocat, append t
 Using wscat:
 
 ```bash
-wscat -c ws://localhost:5000/ws -s "access_token, YOUR_COPIED_JWT_ACCESS_TOKEN_HERE"
+wscat -c ws://localhost:5000/ws -s "access_token, YOUR_JWT_ACCESS_TOKEN_HERE"
 ```
 
 Using websocat:
 
 ```bash
-websocat ws://localhost:5000/ws --header "Sec-WebSocket-Protocol: access_token, YOUR_COPIED_JWT_ACCESS_TOKEN_HERE"
+websocat ws://localhost:5000/ws --header "Sec-WebSocket-Protocol: access_token, YOUR_JWT_ACCESS_TOKEN_HERE"
 ```
 
 Testing the WebSocket Stream Message Routing:
@@ -128,15 +142,15 @@ In your active socket terminal pane, pass an authenticated event payload string:
 
 ## 🌐 Execute REST Queries (Second Terminal Window)
 
-Open a separate terminal pane to trigger your database changes using curl. Because the application is fully protected, you must append the Authorization Bearer header to every single data query.
+Open a separate terminal pane to trigger your database changes using curl. Because the application is fully protected, include the saved cookie jar on every protected route.
 
 ### 1. System Diagnostic Inspection (Introspection check)
 
-Verify your token is active, mathematically sound, and inspecting credentials correctly:
+Verify your session is active and inspecting credentials correctly:
 
 ```bash
 curl -X GET http://localhost:5000/secure-rest \
- -H "Authorization: Bearer YOUR_COPIED_JWT_ACCESS_TOKEN_HERE" \
+ -b cookies.txt \
  -w "\n"
 ```
 
@@ -159,7 +173,7 @@ Test Case (Pass):
 ```bash
 curl -X POST http://localhost:5000/api/users \
  -H "Content-Type: application/json" \
- -H "Authorization: Bearer YOUR_COPIED_JWT_ACCESS_TOKEN_HERE" \
+ -b cookies.txt \
  -d '{"name": "Alice Developer", "email": "alice.dev@example.com"}' \
  -w "\n"
 ```
@@ -170,7 +184,7 @@ Expected Response: 201 Created returning the database entry array. Your active W
 
 ```bash
 curl -X GET http://localhost:5000/api/users/1 \
- -H "Authorization: Bearer YOUR_COPIED_JWT_ACCESS_TOKEN_HERE" \
+ -b cookies.txt \
  -w "\n"
 ```
 
@@ -181,7 +195,7 @@ Expected Response: 200 OK with the matching user row array details.
 ```bash
 curl -X PUT http://localhost:5000/api/users/1 \
  -H "Content-Type: application/json" \
- -H "Authorization: Bearer YOUR_COPIED_JWT_ACCESS_TOKEN_HERE" \
+ -b cookies.txt \
  -d '{"name": "Alice Smith", "email": "alice.smith@example.com"}' \
  -w "\n"
 ```
@@ -192,7 +206,7 @@ Expected Response: 200 OK showing updated information. Your active WebSocket ter
 
 ```bash
 curl -X DELETE http://localhost:5000/api/users/1 \
- -H "Authorization: Bearer YOUR_COPIED_JWT_ACCESS_TOKEN_HERE" \
+ -b cookies.txt \
  -w "\n"
 ```
 
@@ -200,7 +214,7 @@ Expected Response: 200 OK confirming row deletion.
 
 ## 🔒 How to Smoke Test Logouts (Client-Side Session Termination)
 
-Because this service utilizes stateless JSON Web Tokens (JWTs), the backend does not maintain active user session rows in memory. Logging out is handled strictly by purging the token on the client side.
+This service uses a stateless JWT inside an HttpOnly cookie. Logging out clears the cookie on the backend.
 
 ### 1. Terminate Open WebSocket Tunnels
 
@@ -209,19 +223,21 @@ To log out of an active real-time data stream, simply shut down your terminal in
 - In your testing scripts (pnpm listen): Press Ctrl + C to kill the node execution loop. Your server logs will instantly track the socket shutdown and wipe the client reference from system memory (clients.delete(ws)).
 - In wscat / websocat: Press Ctrl + C or type exit to drop the connection tunnel.
 
-### 2. Terminate REST Terminal Session Access
+### 2. Terminate REST Session Access
 
-If you automated your testing using a local terminal shell variable (TOKEN), you log out by clearing that specific environment variable string from your terminal session:
-
-# Wipe the active token value out of your local terminal window memory
-
-unset TOKEN
-
-Verify the Logout Blocked Traffic:
-Attempt to run a subsequent database check query using your cleared variable reference:
+Call logout and persist the updated cookie jar:
 
 ```bash
-curl -X GET http://localhost:5000/api/users -H "Authorization: Bearer $TOKEN"
+curl -X POST http://localhost:5000/oauth/logout \
+ -b cookies.txt \
+ -c cookies.txt \
+ -w "\n"
+```
+
+Verify logout blocked traffic by reusing the cookie jar:
+
+```bash
+curl -X GET http://localhost:5000/api/users -b cookies.txt
 ```
 
 Expected Response: The request will immediately fail with a 401 Unauthorized JSON block, proving that your client session has been completely terminated.

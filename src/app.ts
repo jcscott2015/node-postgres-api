@@ -15,6 +15,7 @@ import {
 } from "./schemas/userSchema.js";
 import {
   handleTokenExchange,
+  getSession,
   verifyAuthentication,
 } from "./controllers/index.js";
 
@@ -49,6 +50,7 @@ app.use(morganMiddleware);
 // Token Exchange Endpoint
 app.post("/oauth/token", handleTokenExchange);
 app.post("/oauth/logout", logout);
+app.get("/oauth/session", requireAuthentication, getSession);
 app.get("/secure-rest", requireAuthentication, verifyAuthentication);
 
 // GET All Users

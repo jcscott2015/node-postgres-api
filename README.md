@@ -108,13 +108,13 @@ The API will be available at `http://localhost:5000`.
 
 ## API Reference
 
-All endpoints except `/oauth/token` require a valid Bearer token in the `Authorization` header.
+All protected endpoints use an HttpOnly `accessToken` cookie issued by `/oauth/token`.
 
 ### Authentication
 
 #### `POST /oauth/token`
 
-Exchange client credentials for a JWT access token.
+Exchange client credentials for an HttpOnly session cookie.
 
 ```bash
 curl -X POST http://localhost:5000/oauth/token \
@@ -126,11 +126,17 @@ curl -X POST http://localhost:5000/oauth/token \
 
 ```json
 {
-  "access_token": "<jwt>",
-  "token_type": "Bearer",
-  "expires_in": 3600
+  "tokenType": "Bearer",
+  "accessTokenExpiresAt": "2026-01-01T00:00:00.000Z",
+  "scope": []
 }
 ```
+
+> The JWT is set as an HttpOnly cookie in the `Set-Cookie` response header.
+
+#### `GET /oauth/session`
+
+Returns the current authenticated session context from the cookie.
 
 #### `POST /oauth/logout`
 
@@ -171,7 +177,7 @@ Replaces an existing user record.
 
 ## WebSocket
 
-Connect to `ws://localhost:5000/ws` with a valid JWT. The server supports the following events:
+Connect to `ws://localhost:5000/ws`. Browser clients can authenticate via the HttpOnly cookie. The server also accepts token subprotocol authentication for non-browser clients. The server supports the following events:
 
 | Event         | Description                       |
 | ------------- | --------------------------------- |

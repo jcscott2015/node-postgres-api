@@ -44,6 +44,25 @@ export type SocketHandler<
 // Keep track of active connected client connections using our extended type
 const clients = new Set<HeartbeatWebSocket>();
 
+const getCookieValue = (
+  cookieHeader: string | undefined,
+  cookieName: string,
+): string | undefined => {
+  if (!cookieHeader) {
+    return undefined;
+  }
+
+  const cookies = cookieHeader.split(";");
+  for (const cookie of cookies) {
+    const [name, ...valueParts] = cookie.trim().split("=");
+    if (name === cookieName) {
+      return decodeURIComponent(valueParts.join("="));
+    }
+  }
+
+  return undefined;
+};
+
 export const initWebSocketServer = (server: Server): WebSocketServer => {
   const wss = new WebSocketServer({ noServer: true, path: "/ws" });
 
@@ -57,14 +76,15 @@ export const initWebSocketServer = (server: Server): WebSocketServer => {
     }
 
     const subprotocols = request.headers["sec-websocket-protocol"];
-    if (!subprotocols || typeof subprotocols !== "string") {
-      socket.write("HTTP/1.1 401 Unauthorized\r\n\r\n");
-      socket.destroy();
-      return;
-    }
+    const subprotocolHeader =
+      typeof subprotocols === "string" ? subprotocols : undefined;
 
-    const match = subprotocols.match(/access_token\s*,\s*([a-zA-Z0-9._-]+)/);
-    const token = match ? match[1] : null;
+    const match = subprotocolHeader?.match(
+      /access_token\s*,\s*([a-zA-Z0-9._-]+)/,
+    );
+    const protocolToken = match ? match[1] : undefined;
+    const cookieToken = getCookieValue(request.headers.cookie, "accessToken");
+    const token = protocolToken || cookieToken;
 
     if (!token) {
       socket.write("HTTP/1.1 401 Unauthorized\r\n\r\n");
@@ -75,7 +95,13 @@ export const initWebSocketServer = (server: Server): WebSocketServer => {
     try {
       const decodedUserContext = jwt.verify(token, JWT_SECRET);
       wss.handleUpgrade(request, socket, head, (ws) => {
-        wss.emit("connection", ws, request, decodedUserContext, subprotocols);
+        wss.emit(
+          "connection",
+          ws,
+          request,
+          decodedUserContext,
+          subprotocolHeader,
+        );
       });
     } catch (error) {
       socket.write("HTTP/1.1 403 Forbidden\r\n\r\n");

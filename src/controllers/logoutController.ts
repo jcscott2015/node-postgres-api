@@ -1,12 +1,15 @@
 import { Request, Response } from "express";
 import { catchAsync } from "../middleware/index.js";
 
+const isProduction = process.env.NODE_ENV === "production";
+const sameSitePolicy: "strict" | "lax" = isProduction ? "strict" : "lax";
+
 export const logout = catchAsync(async (_req: Request, res: Response) => {
   // Clear the cookie by setting its expiration date to a time long in the past
   res.clearCookie("accessToken", {
     httpOnly: true,
-    secure: true, // Set to true in production for HTTPS pipelines
-    sameSite: "strict", // Prevents CSRF attacks
+    secure: isProduction,
+    sameSite: sameSitePolicy,
   });
 
   return res.status(200).json({
