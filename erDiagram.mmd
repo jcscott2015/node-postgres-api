@@ -5,3 +5,10 @@ erDiagram
         varchar email "VARCHAR(100) UNIQUE NOT NULL"
         timestamp created_at "DEFAULT CURRENT_TIMESTAMP"
     }
+
+    OAUTH_CLIENTS {
+        varchar id PK "VARCHAR(255) PRIMARY KEY"
+        varchar client_secret "VARCHAR(255) NOT NULL"
+        text_array grants "UNICODE_TEXT NOT NULL"
+        text_array redirect_uris "UNICODE_TEXT NOT NULL"
+    }

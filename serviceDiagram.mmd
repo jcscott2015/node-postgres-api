@@ -1,0 +1,46 @@
+flowchart LR
+  Client[Client Apps\nBrowser / API Consumer / WS Client]
+
+  subgraph NodeService[Node.js + Express Service]
+    Server[server.ts\nHTTP server]
+    App[app.ts\nRoutes + middleware]
+    AuthCtl[authController.ts\n/oauth/token /oauth/session /secure-rest]
+    LogoutCtl[logoutController.ts\n/oauth/logout]
+    AuthGuard[authGuard.ts\nBearer or cookie JWT verification]
+    Validate[validate.ts + userSchema.ts\nRequest validation]
+    UserCtl[userController.ts\nUser CRUD]
+    OAuthModel[oauth2Model.ts\nOAuth model + JWT issue/verify]
+    Socket[socket.ts\n/ws upgrade + event router]
+    Broadcast[broadcast events]
+    ErrorHandler[errorHandler.ts\nGlobal error handling]
+  end
+
+  DB[(PostgreSQL\nusers + oauth_clients)]
+
+  Client -->|POST /oauth/token| App
+  App --> AuthCtl
+  AuthCtl --> OAuthModel
+  OAuthModel -->|read client| DB
+  AuthCtl -->|Set-Cookie accessToken| Client
+
+  Client -->|Protected REST calls| App
+  App --> AuthGuard
+  AuthGuard -->|verify JWT| OAuthModel
+  AuthGuard --> Validate
+  Validate --> UserCtl
+  UserCtl -->|CRUD SQL| DB
+  UserCtl --> Broadcast
+
+  Client -->|POST /oauth/logout| App
+  App --> LogoutCtl
+  LogoutCtl -->|clear cookie| Client
+
+  Client -->|WS connect /ws + token| Server
+  Server --> Socket
+  Socket -->|verify JWT| OAuthModel
+  Socket -->|create/get/list/update/patch/delete user events| UserCtl
+
+  Broadcast -->|user_created / user_updated / user_patched / user_deleted| Socket
+  Socket -->|push events| Client
+
+  App --> ErrorHandler

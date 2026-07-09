@@ -1,0 +1,35 @@
+sequenceDiagram
+  autonumber
+  participant C as Client App
+  participant WS as WebSocket Client
+  participant API as Express API
+  participant OAuth as OAuth2 Model/JWT
+  participant DB as PostgreSQL
+  participant WSS as WebSocket Server
+
+  Note over C,API: 1) Obtain session token
+  C->>API: POST /oauth/token (client credentials)
+  API->>OAuth: oauth.token() and generateAccessToken()
+  OAuth->>DB: SELECT oauth_clients by client_id
+  DB-->>OAuth: client profile
+  OAuth-->>API: signed access token
+  API-->>C: 200 + Set-Cookie accessToken
+
+  Note over WS,WSS: 2) Open authenticated websocket
+  WS->>WSS: WS upgrade /ws with cookie or subprotocol token
+  WSS->>OAuth: jwt.verify(accessToken)
+  OAuth-->>WSS: user context
+  WSS-->>WS: connection established
+
+  Note over C,API: 3) Create user via protected REST
+  C->>API: POST /api/users {name, email} + accessToken cookie
+  API->>OAuth: requireAuthentication() jwt.verify
+  OAuth-->>API: authenticated user context
+  API->>API: validateRequest(createUserSchema)
+  API->>DB: INSERT INTO users ... RETURNING *
+  DB-->>API: created user row
+  API-->>C: 201 Created (user payload)
+
+  Note over API,WS: 4) Broadcast created user to subscribers
+  API->>WSS: broadcast("user_created", user)
+  WSS-->>WS: { event: "user_created", data: user }
