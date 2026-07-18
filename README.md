@@ -2,6 +2,8 @@
 
 A RESTful API server built with Node.js, Express, TypeScript, and PostgreSQL. Features OAuth 2.0 authentication (client credentials + authorization code flows), JWT-based access control, real-time WebSocket support, and structured request validation.
 
+[node-postgres-spa](https://github.com/jcscott2015/node-postgres-spa) is the front end project for this service.
+
 ## Tech Stack
 
 | Layer      | Technology                                    |
