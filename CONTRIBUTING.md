@@ -30,6 +30,22 @@ Start the API server alongside the isolated PostgreSQL container using Docker Co
 docker compose up --build
 ```
 
+### Step 3: Connect to PostgreSQL (Optional)
+
+If you want to inspect data directly from the running container, open a psql shell with either option below.
+
+- Using the local container name (`local_postgres_db`):
+
+  ```bash
+  export $(grep -v '^#' .env.local | xargs) && docker exec -it local_postgres_db psql -U $DB_USER -d $DB_NAME
+  ```
+
+- Compose-native alternative (`db` service name):
+
+  ```bash
+  docker compose exec db psql -U postgres -d api_db
+  ```
+
 ### The API will now be listening on http://localhost:5000.
 
 ## 🏗️ Architecture & Strict Coding Standards

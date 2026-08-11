@@ -65,6 +65,17 @@ docker compose up --build
 
 The API will be available at `http://localhost:5000`.
 
+### Environment by runtime
+
+Use different `DB_HOST` values depending on where the API process runs:
+
+| API runtime                                       | Recommended `DB_HOST`       | Why                                                                           |
+| ------------------------------------------------- | --------------------------- | ----------------------------------------------------------------------------- |
+| API running in Docker Compose (`api` service)     | `local_postgres_db` or `db` | Inside a container, `localhost` points to that same container, not PostgreSQL |
+| API running directly on your machine (`pnpm dev`) | `localhost`                 | The API process connects to PostgreSQL via host port mapping                  |
+
+> If `DB_HOST` is set to `localhost` or `127.0.0.1` while running in a container, the server logs a startup warning.
+
 ### Connect to the PostgreSQL container
 
 After starting services with Docker Compose, connect to the running PostgreSQL instance:
@@ -122,6 +133,8 @@ SELECT * FROM users;
    DB_PASSWORD=secretpassword
    DB_PORT=5432
    ```
+
+The example above is for local `pnpm dev` usage. If you run the API in Docker, set `DB_HOST` to `local_postgres_db` or `db`.
 
 3. **Start a local PostgreSQL instance** (or use the Docker Compose db service only):
 
