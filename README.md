@@ -65,6 +65,42 @@ docker compose up --build
 
 The API will be available at `http://localhost:5000`.
 
+### Connect to the PostgreSQL container
+
+After starting services with Docker Compose, connect to the running PostgreSQL instance:
+
+1. **Start services** (if not already running)
+
+   ```bash
+   docker compose up -d
+   ```
+
+2. **Open a psql shell inside the running PostgreSQL container**
+   - **Using the local container name (`local_postgres_db`)**
+
+     ```bash
+     export $(grep -v '^#' .env.local | xargs) && docker exec -it local_postgres_db psql -U $DB_USER -d $DB_NAME
+     ```
+
+   - **Compose-native alternative (`db` service name)**
+
+     ```bash
+     docker compose exec db psql -U postgres -d api_db
+     ```
+
+3. **Run SQL commands**, for example:
+
+```sql
+\dt
+SELECT * FROM users;
+```
+
+4. **Exit psql**
+
+```text
+\q
+```
+
 ### Local Development
 
 1. **Install dependencies**
@@ -75,7 +111,7 @@ The API will be available at `http://localhost:5000`.
 
 2. **Configure environment**
 
-   Create a `.env` file in the project root:
+   Create a `.env.local` file in the project root:
 
    ```env
    PORT=5000
