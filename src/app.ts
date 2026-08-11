@@ -25,7 +25,10 @@ const allowedOrigins = ["http://localhost:3000", "http://localhost:5173"];
 
 app.use(
   cors({
-    origin: (origin, callback) => {
+    origin: (
+      origin: string | undefined,
+      callback: (err: Error | null, allow?: boolean) => void,
+    ) => {
       // Allow requests with no origin (like mobile apps or curl) or matching origins
       if (!origin || allowedOrigins.includes(origin)) {
         callback(null, true);
